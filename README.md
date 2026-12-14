@@ -70,6 +70,8 @@ Everything else is in the argument parsers: the lemonade and unsloth scripts tak
 
 To add a new backend (Basalt, Halogen, Strata, and all the others out there): ask your AI agent to write a new script following the same shape — query the model list, emit the provider block.
 
+I also use vllm [but in a cluster](vllm_cluster/README.md) and is a whole different kettle of fish from just plainly running local LLMs. Loading a 100+ GB model on its own is no simple matter, but I tried to stick to the same layout as in here. Despite this, the cluster needs manual interaction, including logging to to the cluster head over SSH. It's not going to be as convenient as merely selecting it in opencode with `/model` or with `/connect`
+
 ## Some specifics
 
 * Make sure your servers bind to `0.0.0.0`, as opposed to `localhost` or `127.0.0.1` if you want to access them from another machine. If your machine has multiple network interfaces, you can also bind it to one specific interface or subnet.

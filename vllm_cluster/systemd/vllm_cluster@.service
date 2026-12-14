@@ -1,0 +1,50 @@
+# vllm_cluster@.service — template unit for the 2× DGX Spark vLLM cluster (HEAD node only).
+#
+# One model at a time (first-come-first-served alongside Ollama).
+#   start:   sudo systemctl start  vllm_cluster@glm-5.3-flash
+#   stop:    sudo systemctl stop   vllm_cluster@glm-5.3-flash
+#   status:  sudo systemctl status vllm_cluster@glm-5.3-flash
+#   model list: /storage/vllm-assets/bin/vllm-serve.sh list
+#
+# The service just LAUNCHES the container (vLLM engine load can take 10–30 min —
+# systemd is not used to gate readiness). Readiness is polled at
+#   http://192.168.42.11:8000/health
+# and "stop" tears down the head (and, for 2-node models, the worker) container.
+#
+# INSTALL (head node, as volciclab; needs sudo — the human runs this):
+#   sudo cp /storage/vllm-assets/systemd/vllm_cluster@.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl start   vllm_cluster@glm-5.3-flash   # or any model
+#
+# MANUAL-ONLY (decision 2026-12-09): do NOT `systemctl enable` — nothing vLLM
+# autostarts at boot; start on demand, stop when done.
+#
+# Container logs (while running):
+#   docker logs -f vllm-serve        (head; worker: ssh volciclab@192.168.42.12 docker logs -f vllm-serve)
+#
+# NOTE: runs as volciclab (docker group + shared SSH key to the worker — no root needed
+# for anything the service does; this unit keeps that property by not dropping privileges).
+
+[Unit]
+Description=vLLM big-guns cluster (2× DGX Spark) — model %i
+Documentation=file:///storage/vllm-assets/all_things_vllm_cluster_playbook.md
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=volciclab
+Environment=HOME=/home/volciclab
+WorkingDirectory=/storage/vllm-assets
+ExecStart=/storage/vllm-assets/bin/vllm-serve.sh start %i --no-wait
+ExecStop=/storage/vllm-assets/bin/vllm-serve.sh stop %i
+TimeoutStartSec=900
+TimeoutStopSec=120
+Restart=on-failure
+RestartSec=30
+StartLimitIntervalSec=600
+StartLimitBurst=3
+
+[Install]
+WantedBy=multi-user.target
